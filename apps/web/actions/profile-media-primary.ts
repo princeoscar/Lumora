@@ -25,34 +25,41 @@ export async function setPrimaryProfileMedia(input: unknown) {
   const { mediaId } = validation.data;
 
   try {
-    const media = await prisma.userMedia.findFirst({
-      where: {
-        id: mediaId,
-        userId: user.id,
-        deletedAt: null,
-        mediaType: "IMAGE",
-      },
-      select: {
-        id: true,
-        isProfilePhoto: true,
-      },
-    });
+    const result = await prisma.$transaction(async (tx) => {
+      // Serialize profile media changes from this user.
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(
+          hashtextextended(${user.id}, 0)
+        )
+      `;
 
-    if (!media) {
-      return {
-        success: false,
-        error: "That photo could not be found.",
-      };
-    }
+      const media = await tx.userMedia.findFirst({
+        where: {
+          id: mediaId,
+          userId: user.id,
+          deletedAt: null,
+          mediaType: "IMAGE",
+        },
+        select: {
+          id: true,
+          isProfilePhoto: true,
+        },
+      });
 
-    if (media.isProfilePhoto) {
-      return {
-        success: true,
-      };
-    }
+      if (!media) {
+        return {
+          success: false as const,
+          error: "That photo could not be found.",
+        };
+      }
 
-    await prisma.$transaction([
-      prisma.userMedia.updateMany({
+      if (media.isProfilePhoto) {
+        return {
+          success: true as const,
+        };
+      }
+
+      await tx.userMedia.updateMany({
         where: {
           userId: user.id,
           deletedAt: null,
@@ -62,25 +69,32 @@ export async function setPrimaryProfileMedia(input: unknown) {
         data: {
           isProfilePhoto: false,
         },
-      }),
-      prisma.userMedia.update({
+      });
+
+      await tx.userMedia.update({
         where: {
           id: media.id,
         },
         data: {
           isProfilePhoto: true,
         },
-      }),
-    ]);
+      });
+
+      return {
+        success: true as const,
+      };
+    });
+
+    if (!result.success) {
+      return result;
+    }
 
     revalidatePath("/profile");
     revalidatePath("/profile/edit");
 
-    return {
-      success: true,
-    };
+    return result;
   } catch (error) {
-    console.error("❌ Failed to set primary profile photo:", error);
+    console.error("Failed to set primary profile photo:", error);
 
     return {
       success: false,

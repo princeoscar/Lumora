@@ -79,7 +79,7 @@ export async function updateProfileInterests(input: unknown) {
       success: true,
     };
   } catch (error) {
-    console.error("❌ Failed to update profile interests:", error);
+    console.error("Failed to update profile interests:", error);
 
     return {
       success: false,

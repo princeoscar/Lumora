@@ -26,73 +26,91 @@ export async function reorderProfileMedia(input: unknown) {
   const { mediaId, direction } = validation.data;
 
   try {
-    const media = await prisma.userMedia.findFirst({
-      where: {
-        id: mediaId,
-        userId: user.id,
-        deletedAt: null,
-        mediaType: "IMAGE",
-      },
-      select: {
-        id: true,
-        displayOrder: true,
-      },
-    });
+    const result = await prisma.$transaction(async (tx) => {
+      // Serialize profile media changes from this user.
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(
+          hashtextextended(${user.id}, 0)
+        )
+      `;
 
-    if (!media) {
-      return {
-        success: false,
-        error: "That photo could not be found.",
-      };
-    }
+      const media = await tx.userMedia.findFirst({
+        where: {
+          id: mediaId,
+          userId: user.id,
+          deletedAt: null,
+          mediaType: "IMAGE",
+        },
+        select: {
+          id: true,
+          displayOrder: true,
+        },
+      });
 
-    const neighbour = await prisma.userMedia.findFirst({
-      where: {
-        userId: user.id,
-        deletedAt: null,
-        mediaType: "IMAGE",
-        displayOrder:
-          direction === "UP" ? media.displayOrder - 1 : media.displayOrder + 1,
-      },
-      select: {
-        id: true,
-        displayOrder: true,
-      },
-    });
+      if (!media) {
+        return {
+          success: false as const,
+          error: "That photo could not be found.",
+        };
+      }
 
-    if (!neighbour) {
-      return {
-        success: true,
-      };
-    }
+      const neighbour = await tx.userMedia.findFirst({
+        where: {
+          userId: user.id,
+          deletedAt: null,
+          mediaType: "IMAGE",
+          displayOrder:
+            direction === "UP"
+              ? { lt: media.displayOrder }
+              : { gt: media.displayOrder },
+        },
+        orderBy: {
+          displayOrder: direction === "UP" ? "desc" : "asc",
+        },
+        select: {
+          id: true,
+          displayOrder: true,
+        },
+      });
 
-    await prisma.$transaction([
-      prisma.userMedia.update({
+      if (!neighbour) {
+        return {
+          success: true as const,
+        };
+      }
+
+      await tx.userMedia.update({
         where: {
           id: media.id,
         },
         data: {
           displayOrder: neighbour.displayOrder,
         },
-      }),
-      prisma.userMedia.update({
+      });
+
+      await tx.userMedia.update({
         where: {
           id: neighbour.id,
         },
         data: {
           displayOrder: media.displayOrder,
         },
-      }),
-    ]);
+      });
+
+      return {
+        success: true as const,
+      };
+    });
+
+    if (!result.success) {
+      return result;
+    }
 
     revalidatePath("/profile");
     revalidatePath("/profile/edit");
-
-    return {
-      success: true,
-    };
+    return result;
   } catch (error) {
-    console.error("❌ Failed to reorder profile media:", error);
+    console.error("Failed to reorder profile media:", error);
 
     return {
       success: false,

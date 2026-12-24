@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAtLeast18, isValidDateOnly } from "@/lib/validations/date-of-birth";
 
 const optionalText = (maxLength: number) =>
   z.preprocess(
@@ -6,36 +7,6 @@ const optionalText = (maxLength: number) =>
       typeof value === "string" && value.trim() === "" ? undefined : value,
     z.string().trim().max(maxLength).optional(),
   );
-
-function isValidDateOnly(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
-function isAtLeast18(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  const today = new Date();
-
-  let age = today.getFullYear() - year;
-
-  const birthdayHasPassed =
-    today.getMonth() + 1 > month ||
-    (today.getMonth() + 1 === month && today.getDate() >= day);
-
-  if (!birthdayHasPassed) {
-    age -= 1;
-  }
-
-  return age >= 18;
-}
 
 const dateOfBirthSchema = z
   .string()

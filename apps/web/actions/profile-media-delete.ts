@@ -26,46 +26,39 @@ export async function deleteProfileMedia(input: unknown) {
   const { mediaId } = validation.data;
 
   try {
-    const media = await prisma.userMedia.findFirst({
-      where: {
-        id: mediaId,
-        userId: user.id,
-        deletedAt: null,
-      },
-    });
+    const result = await prisma.$transaction(async (tx) => {
+      // Serialize profile media changes from this user.
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(
+          hashtextextended(${user.id}, 0)
+        )
+      `;
 
-    if (!media) {
-      return {
-        success: false,
-        error: "That photo could not be found.",
-      };
-    }
+      const media = await tx.userMedia.findFirst({
+        where: {
+          id: mediaId,
+          userId: user.id,
+          deletedAt: null,
+          mediaType: "IMAGE",
+        },
+      });
 
-    const expectedFolder = `lumora/profiles/${user.id}/`;
+      if (!media) {
+        return {
+          success: false as const,
+          error: "That photo could not be found.",
+        };
+      }
 
-    if (!media.publicId.startsWith(expectedFolder)) {
-      return {
-        success: false,
-        error: "This photo does not belong to your profile.",
-      };
-    }
+      const expectedFolder = `lumora/profiles/${user.id}/`;
 
-    const cloudinaryResult = await cloudinary.uploader.destroy(media.publicId, {
-      invalidate: true,
-      resource_type: "image",
-    });
+      if (!media.publicId.startsWith(expectedFolder)) {
+        return {
+          success: false as const,
+          error: "This photo does not belong to your profile.",
+        };
+      }
 
-    if (
-      cloudinaryResult.result !== "ok" &&
-      cloudinaryResult.result !== "not found"
-    ) {
-      return {
-        success: false,
-        error: "We couldn't remove the photo from Cloudinary.",
-      };
-    }
-
-    await prisma.$transaction(async (tx) => {
       await tx.userMedia.update({
         where: {
           id: media.id,
@@ -89,6 +82,9 @@ export async function deleteProfileMedia(input: unknown) {
           orderBy: {
             displayOrder: "asc",
           },
+          select: {
+            id: true,
+          },
         });
 
         if (replacement) {
@@ -102,7 +98,46 @@ export async function deleteProfileMedia(input: unknown) {
           });
         }
       }
+
+      return {
+        success: true as const,
+        publicId: media.publicId,
+      };
     });
+
+    if (!result.success) {
+      return result;
+    }
+
+    // Cloudinary cleanup happens after the database transaction.
+    // A cleanup failure does not undo the profile deletion.
+    try {
+      const cloudinaryResult = await cloudinary.uploader.destroy(
+        result.publicId,
+        {
+          invalidate: true,
+          resource_type: "image",
+          type: "upload",
+        },
+      );
+
+      if (
+        cloudinaryResult.result !== "ok" &&
+        cloudinaryResult.result !== "not found"
+      ) {
+        console.error(
+          "Profile photo deleted from database, but Cloudinary cleanup failed:",
+          result.publicId,
+          cloudinaryResult.result,
+        );
+      }
+    } catch (cleanupError) {
+      console.error(
+        "Profile photo deleted from database, but Cloudinary cleanup failed:",
+        result.publicId,
+        cleanupError,
+      );
+    }
 
     revalidatePath("/profile");
     revalidatePath("/profile/edit");
@@ -111,7 +146,7 @@ export async function deleteProfileMedia(input: unknown) {
       success: true,
     };
   } catch (error) {
-    console.error("❌ Failed to delete profile media:", error);
+    console.error("Failed to delete profile media:", error);
 
     return {
       success: false,

@@ -21,6 +21,9 @@ export function ProfileMediaManager({ media }: ProfileMediaManagerProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [settingPrimaryId, setSettingPrimaryId] = useState<string | null>(null);
   const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [reorderingDirection, setReorderingDirection] = useState<
+    "UP" | "DOWN" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleDelete(mediaId: string) {
@@ -163,7 +166,9 @@ export function ProfileMediaManager({ media }: ProfileMediaManagerProps) {
                     aria-label="Move photo up"
                   >
                     <ArrowUp />
-                    {isReordering ? "Moving..." : "Up"}
+                    {isReordering && reorderingId === item.id
+                      ? "Moving..."
+                      : "Up"}
                   </Button>
 
                   <Button
@@ -175,7 +180,9 @@ export function ProfileMediaManager({ media }: ProfileMediaManagerProps) {
                     aria-label="Move photo down"
                   >
                     <ArrowDown />
-                    {isReordering ? "Moving..." : "Down"}
+                    {isReordering && reorderingId === item.id
+                      ? "Moving..."
+                      : "Down"}
                   </Button>
 
                   {!item.isProfilePhoto && (

@@ -1,40 +1,11 @@
 import { z } from "zod";
+import { isAtLeast18, isValidDateOnly } from "@/lib/validations/date-of-birth";
 
 const dateOfBirthSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date of birth")
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00.000Z`);
-
-    if (Number.isNaN(date.getTime())) {
-      return false;
-    }
-
-    const [year, month, day] = value.split("-").map(Number);
-
-    return (
-      date.getUTCFullYear() === year &&
-      date.getUTCMonth() + 1 === month &&
-      date.getUTCDate() === day
-    );
-  }, "Enter a valid date of birth")
-  .refine((value) => {
-    const today = new Date();
-    const dateOfBirth = new Date(`${value}T00:00:00.000Z`);
-
-    let age = today.getUTCFullYear() - dateOfBirth.getUTCFullYear();
-
-    const monthDifference = today.getUTCMonth() - dateOfBirth.getUTCMonth();
-
-    if (
-      monthDifference < 0 ||
-      (monthDifference === 0 && today.getUTCDate() < dateOfBirth.getUTCDate())
-    ) {
-      age -= 1;
-    }
-
-    return age >= 18;
-  }, "You must be at least 18 years old");
+  .refine(isValidDateOnly, "Enter a valid date of birth")
+  .refine(isAtLeast18, "You must be at least 18 years old");
 
 export const onboardingSchema = z.object({
   firstName: z

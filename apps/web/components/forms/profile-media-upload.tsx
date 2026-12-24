@@ -68,6 +68,10 @@ export function ProfileMediaUpload() {
       formData.append("api_key", signatureResult.apiKey);
       formData.append("timestamp", signatureResult.timestamp.toString());
       formData.append("folder", signatureResult.folder);
+      formData.append(
+        "allowed_formats",
+        signatureResult.allowedFormats.join(","),
+      );
       formData.append("signature", signatureResult.signature);
 
       const uploadResponse = await fetch(
@@ -110,7 +114,7 @@ export function ProfileMediaUpload() {
         inputRef.current.value = "";
       }
     } catch (uploadError) {
-      console.error("❌ Profile photo upload failed:", uploadError);
+      console.error("Profile photo upload failed:", uploadError);
 
       setError(
         uploadError instanceof Error

@@ -93,7 +93,7 @@ export async function updateProfilePrompts(input: unknown) {
       success: true,
     };
   } catch (error) {
-    console.error("❌ Failed to update profile prompts:", error);
+    console.error("Failed to update profile prompts:", error);
 
     return {
       success: false,

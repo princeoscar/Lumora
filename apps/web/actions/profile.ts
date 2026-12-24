@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireCurrentUser } from "@/lib/auth/require-current-user";
+import { requireCurrentUserWithProfile } from "@/lib/auth/require-current-user-with-profile";
 import { prisma } from "@/lib/prisma";
 import { profileUpdateSchema } from "@/lib/validations/profile";
 
 export async function updateProfile(input: unknown) {
-  const user = await requireCurrentUser();
+  const user = await requireCurrentUserWithProfile();
 
   const validation = profileUpdateSchema.safeParse(input);
 

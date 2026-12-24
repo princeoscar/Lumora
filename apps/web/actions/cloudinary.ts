@@ -8,11 +8,13 @@ export async function getProfileUploadSignature() {
 
   const timestamp = Math.round(Date.now() / 1000);
   const folder = `lumora/profiles/${user.id}`;
+  const allowedFormats = ["jpg", "jpeg", "png", "webp"];
 
   const signature = cloudinary.utils.api_sign_request(
     {
       folder,
       timestamp,
+      allowed_formats: allowedFormats.join(","),
     },
     cloudinaryConfig.api_secret,
   );
@@ -23,6 +25,7 @@ export async function getProfileUploadSignature() {
     apiKey: cloudinaryConfig.api_key,
     timestamp,
     folder,
+    allowedFormats,
     signature,
   };
 }
