@@ -1,9 +1,8 @@
-import { auth } from "@clerk/nextjs/server";
-
+﻿import { getDatabaseUserId } from "@/lib/auth/get-database-user-id";
 import { prisma } from "@/lib/prisma";
 
 export async function getCurrentUserWithProfile() {
-  const { userId } = await auth();
+  const userId = await getDatabaseUserId();
 
   if (!userId) {
     return null;

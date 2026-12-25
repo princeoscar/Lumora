@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { getDatabaseUserId } from "@/lib/auth/get-database-user-id";
 import { NextResponse } from "next/server";
 import { canAccessApp } from "@/lib/auth/user-access";
 
@@ -12,9 +12,9 @@ import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
   try {
-    const { userId: clerkUserId } = await auth();
+    const databaseUserId = await getDatabaseUserId();
 
-    if (!clerkUserId) {
+    if (!databaseUserId) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: {
-        clerkId: clerkUserId,
+        clerkId: databaseUserId,
       },
       select: {
         id: true,

@@ -1,20 +1,20 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import { getDatabaseUserId } from "@/lib/auth/get-database-user-id";
 
 import { prisma } from "@/lib/prisma";
 
 export async function updateLastActiveAt() {
   try {
-    const { userId: clerkUserId } = await auth();
+    const databaseUserId = await getDatabaseUserId();
 
-    if (!clerkUserId) {
+    if (!databaseUserId) {
       return { success: false };
     }
 
     const result = await prisma.user.updateMany({
       where: {
-        clerkId: clerkUserId,
+        clerkId: databaseUserId,
         deletedAt: null,
       },
       data: {

@@ -31,21 +31,17 @@ export async function POST(req: Request) {
   }
 
   const payload = await req.text();
-
   const webhook = new Webhook(secret);
 
   let event: WebhookEvent;
 
   try {
-    // Verify the raw payload first.
     webhook.verify(payload, {
       "svix-id": svixId,
       "svix-timestamp": svixTimestamp,
       "svix-signature": svixSignature,
     });
 
-    // Svix verification succeeds without giving us the parsed event here,
-    // so parse the already-verified raw payload ourselves.
     event = JSON.parse(payload) as WebhookEvent;
   } catch (error) {
     console.error("Clerk webhook verification/parsing failed:", error);
@@ -68,7 +64,8 @@ export async function POST(req: Request) {
   try {
     switch (event.type) {
       case "user.created": {
-        const { id, email_addresses, username } = event.data;
+        const { id, external_id, email_addresses, username } = event.data;
+        const databaseUserId = external_id ?? id;
 
         const primaryEmail =
           email_addresses.find(
@@ -83,20 +80,54 @@ export async function POST(req: Request) {
           });
         }
 
+        if (external_id) {
+          const existingUser = await prisma.user.findUnique({
+            where: { clerkId: databaseUserId },
+          });
+
+          if (!existingUser) {
+            console.error(
+              `Imported Clerk user has no matching Lumora record: ${databaseUserId}`,
+            );
+
+            return new Response("Imported user record not found", {
+              status: 409,
+            });
+          }
+
+          await prisma.user.update({
+            where: { clerkId: databaseUserId },
+            data: {
+              email: primaryEmail.email_address,
+              username:
+                username ?? (external_id ? existingUser.username : null),
+              emailVerified: primaryEmail.verification?.status === "verified",
+              ...(external_id ? {} : { deletedAt: null }),
+            },
+          });
+
+          console.log(
+            `Imported user linked to existing database record: ${databaseUserId}`,
+          );
+
+          break;
+        }
+
         await createUser({
-          clerkId: id,
+          clerkId: databaseUserId,
           email: primaryEmail.email_address,
           username,
           emailVerified: primaryEmail.verification?.status === "verified",
         });
 
-        console.log(`User synced to database: ${id}`);
+        console.log(`New user synced to database: ${databaseUserId}`);
 
         break;
       }
 
       case "user.updated": {
-        const { id, email_addresses, username } = event.data;
+        const { id, external_id, email_addresses, username } = event.data;
+        const databaseUserId = external_id ?? id;
 
         const primaryEmail =
           email_addresses.find(
@@ -112,69 +143,72 @@ export async function POST(req: Request) {
         }
 
         const existingUser = await prisma.user.findUnique({
-          where: {
-            clerkId: id,
-          },
+          where: { clerkId: databaseUserId },
         });
 
         if (!existingUser) {
-          console.warn(`User does not exist in database. Creating user: ${id}`);
+          if (external_id) {
+            console.error(
+              `Imported Clerk user has no matching Lumora record: ${databaseUserId}`,
+            );
+
+            return new Response("Imported user record not found", {
+              status: 409,
+            });
+          }
 
           await createUser({
-            clerkId: id,
+            clerkId: databaseUserId,
             email: primaryEmail.email_address,
             username,
             emailVerified: primaryEmail.verification?.status === "verified",
           });
 
-          console.log(`Missing user created from update event: ${id}`);
+          console.log(`Missing new user created from update event: ${id}`);
 
           break;
         }
 
         await prisma.user.update({
-          where: {
-            clerkId: id,
-          },
+          where: { clerkId: databaseUserId },
           data: {
             email: primaryEmail.email_address,
-            username: username ?? null,
+            username: username ?? (external_id ? existingUser.username : null),
             emailVerified: primaryEmail.verification?.status === "verified",
-            deletedAt: null,
+            ...(external_id ? {} : { deletedAt: null }),
           },
         });
 
-        console.log(`User updated in database: ${id}`);
+        console.log(`User updated in database: ${databaseUserId}`);
 
         break;
       }
 
       case "user.deleted": {
-        const { id } = event.data;
+        const { id, external_id } = event.data;
+        const databaseUserId = external_id ?? id;
 
         const existingUser = await prisma.user.findUnique({
-          where: {
-            clerkId: id,
-          },
+          where: { clerkId: databaseUserId },
         });
 
         if (!existingUser) {
-          console.warn(`Deleted Clerk user not found in database: ${id}`);
+          console.warn(
+            `Deleted Clerk user not found in database: ${databaseUserId}`,
+          );
 
           break;
         }
 
         await prisma.user.update({
-          where: {
-            clerkId: id,
-          },
+          where: { clerkId: databaseUserId },
           data: {
             deletedAt: new Date(),
             accountStatus: "SUSPENDED",
           },
         });
 
-        console.log(`User soft-deleted in database: ${id}`);
+        console.log(`User soft-deleted in database: ${databaseUserId}`);
 
         break;
       }
