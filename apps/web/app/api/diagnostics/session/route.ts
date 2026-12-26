@@ -1,4 +1,5 @@
-﻿import { auth } from "@clerk/nextjs/server";
+﻿import { createHash } from "node:crypto";
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 import { getDatabaseUserId } from "@/lib/auth/get-database-user-id";
@@ -21,6 +22,23 @@ export async function GET() {
       );
     }
 
+    const connectionString = process.env.DATABASE_URL;
+
+    let databaseConnection = null;
+
+    if (connectionString) {
+      const url = new URL(connectionString);
+
+      databaseConnection = {
+        host: url.hostname,
+        database: url.pathname,
+        fingerprint: createHash("sha256")
+          .update(connectionString)
+          .digest("hex")
+          .slice(0, 16),
+      };
+    }
+
     const customDatabaseUserId = sessionClaims.userId;
 
     const hasCustomDatabaseUserId =
@@ -34,6 +52,7 @@ export async function GET() {
         {
           authenticated: true,
           hasDatabaseUserId: false,
+          databaseConnection,
         },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -76,6 +95,7 @@ export async function GET() {
           resolvedUser.accountStatus !== "BANNED",
         profileActive:
           Boolean(resolvedUser?.profile) && !resolvedUser?.profile?.deletedAt,
+        databaseConnection,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
