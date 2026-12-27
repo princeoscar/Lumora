@@ -3,7 +3,39 @@ import { Webhook } from "svix";
 import type { WebhookEvent } from "@clerk/nextjs/server";
 
 import { prisma } from "@/lib/prisma";
-import { createUser } from "@/lib/clerk/create-user";
+import {
+  createUser,
+  isUniqueConstraintError,
+  UserCreationConflictError,
+} from "@/lib/clerk/create-user";
+
+async function findIdentityConflict(data: {
+  clerkId: string;
+  email: string;
+  username?: string | null;
+}) {
+  const emailOwner = await prisma.user.findUnique({
+    where: { email: data.email },
+    select: { clerkId: true },
+  });
+
+  if (emailOwner && emailOwner.clerkId !== data.clerkId) {
+    return "email";
+  }
+
+  if (data.username) {
+    const usernameOwner = await prisma.user.findUnique({
+      where: { username: data.username },
+      select: { clerkId: true },
+    });
+
+    if (usernameOwner && usernameOwner.clerkId !== data.clerkId) {
+      return "username";
+    }
+  }
+
+  return null;
+}
 
 export async function POST(req: Request) {
   const secret = process.env.CLERK_WEBHOOK_SECRET;
@@ -95,19 +127,33 @@ export async function POST(req: Request) {
             });
           }
 
+          const conflict = await findIdentityConflict({
+            clerkId: databaseUserId,
+            email: primaryEmail.email_address,
+            username: username ?? existingUser.username,
+          });
+
+          if (conflict) {
+            console.error(
+              `Imported user ${databaseUserId} has a conflicting ${conflict}`,
+            );
+
+            return new Response(`User ${conflict} conflict`, {
+              status: 409,
+            });
+          }
+
           await prisma.user.update({
             where: { clerkId: databaseUserId },
             data: {
               email: primaryEmail.email_address,
-              username:
-                username ?? (external_id ? existingUser.username : null),
+              username: username ?? existingUser.username,
               emailVerified: primaryEmail.verification?.status === "verified",
-              ...(external_id ? {} : { deletedAt: null }),
             },
           });
 
           console.log(
-            `Imported user linked to existing database record: ${databaseUserId}`,
+            `Imported Clerk user linked to existing database record: ${databaseUserId}`,
           );
 
           break;
@@ -146,6 +192,14 @@ export async function POST(req: Request) {
           where: { clerkId: databaseUserId },
         });
 
+        if (existingUser && existingUser.deletedAt !== null) {
+          console.log(
+            `Ignoring update for soft-deleted user: ${databaseUserId}`,
+          );
+
+          break;
+        }
+
         if (!existingUser) {
           if (external_id) {
             console.error(
@@ -169,13 +223,29 @@ export async function POST(req: Request) {
           break;
         }
 
+        const nextUsername =
+          username ?? (external_id ? existingUser.username : null);
+
+        const conflict = await findIdentityConflict({
+          clerkId: databaseUserId,
+          email: primaryEmail.email_address,
+          username: nextUsername,
+        });
+
+        if (conflict) {
+          console.error(`User ${databaseUserId} has a conflicting ${conflict}`);
+
+          return new Response(`User ${conflict} conflict`, {
+            status: 409,
+          });
+        }
+
         await prisma.user.update({
           where: { clerkId: databaseUserId },
           data: {
             email: primaryEmail.email_address,
-            username: username ?? (external_id ? existingUser.username : null),
+            username: nextUsername,
             emailVerified: primaryEmail.verification?.status === "verified",
-            ...(external_id ? {} : { deletedAt: null }),
           },
         });
 
@@ -200,6 +270,14 @@ export async function POST(req: Request) {
           break;
         }
 
+        if (
+          existingUser.deletedAt !== null &&
+          existingUser.accountStatus === "SUSPENDED"
+        ) {
+          console.log(`User already soft-deleted: ${databaseUserId}`);
+          break;
+        }
+
         await prisma.user.update({
           where: { clerkId: databaseUserId },
           data: {
@@ -217,6 +295,25 @@ export async function POST(req: Request) {
         console.log(`Ignoring Clerk event: ${event.type}`);
     }
   } catch (error) {
+    if (error instanceof UserCreationConflictError) {
+      console.error(`Clerk user creation conflict: ${error.field}`);
+
+      return new Response(`User ${error.field} conflict`, {
+        status: 409,
+      });
+    }
+
+    if (isUniqueConstraintError(error)) {
+      console.error(
+        `Clerk user identity unique-constraint conflict: ${event.type}`,
+        error.meta,
+      );
+
+      return new Response("User identity conflict", {
+        status: 409,
+      });
+    }
+
     console.error(`Failed to process Clerk event: ${event.type}`, error);
 
     return new Response("Webhook processing failed", {
