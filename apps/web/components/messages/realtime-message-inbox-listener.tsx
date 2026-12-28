@@ -31,7 +31,7 @@ export function RealtimeMessageInboxListener({
       },
     });
 
-    const handleMessageCreated = () => {
+    const handleInboxChanged = () => {
       router.refresh();
     };
 
@@ -39,7 +39,10 @@ export function RealtimeMessageInboxListener({
       const channelName = getMatchChannelName(matchId);
       const channel = pusher.subscribe(channelName);
 
-      channel.bind("message.created", handleMessageCreated);
+      channel.bind("message.created", handleInboxChanged);
+      channel.bind("message.read", handleInboxChanged);
+      channel.bind("message.updated", handleInboxChanged);
+      channel.bind("message.deleted", handleInboxChanged);
 
       const handleMatchRemoved = () => {
         pusher.unsubscribe(channelName);
@@ -64,7 +67,10 @@ export function RealtimeMessageInboxListener({
 
     return () => {
       for (const { channel, channelName, handleMatchRemoved } of channels) {
-        channel.unbind("message.created", handleMessageCreated);
+        channel.unbind("message.created", handleInboxChanged);
+        channel.unbind("message.read", handleInboxChanged);
+        channel.unbind("message.updated", handleInboxChanged);
+        channel.unbind("message.deleted", handleInboxChanged);
         channel.unbind("match.removed", handleMatchRemoved);
         pusher.unsubscribe(channelName);
       }

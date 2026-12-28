@@ -334,3 +334,98 @@ export async function markMatchMessagesAsRead(matchId: string, userId: string) {
     updatedCount: result.count,
   };
 }
+
+export type MessageInboxSummary = {
+  matchIds: string[];
+  totalUnreadCount: number;
+};
+
+export async function getMessageInboxSummary(
+  userId: string,
+): Promise<MessageInboxSummary> {
+  const [blockedUserIds, matches] = await Promise.all([
+    prisma.userBlock.findMany({
+      where: {
+        OR: [{ blockerId: userId }, { blockedId: userId }],
+      },
+      select: {
+        blockerId: true,
+        blockedId: true,
+      },
+    }),
+
+    prisma.match.findMany({
+      where: {
+        OR: [{ userId }, { matchedUserId: userId }],
+      },
+      select: {
+        id: true,
+        userId: true,
+        matchedUserId: true,
+
+        user: {
+          select: {
+            profile: {
+              select: {
+                id: true,
+              },
+            },
+          },
+        },
+
+        matchedUser: {
+          select: {
+            profile: {
+              select: {
+                id: true,
+              },
+            },
+          },
+        },
+
+        _count: {
+          select: {
+            messages: {
+              where: {
+                deletedAt: null,
+                readAt: null,
+                senderId: {
+                  not: userId,
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+  ]);
+
+  const blockedIds = new Set(
+    blockedUserIds.map((block) =>
+      block.blockerId === userId ? block.blockedId : block.blockerId,
+    ),
+  );
+
+  const matchIds: string[] = [];
+  let totalUnreadCount = 0;
+
+  for (const match of matches) {
+    const otherUserId =
+      match.userId === userId ? match.matchedUserId : match.userId;
+
+    const otherUserProfile =
+      match.userId === userId ? match.matchedUser.profile : match.user.profile;
+
+    if (blockedIds.has(otherUserId) || !otherUserProfile) {
+      continue;
+    }
+
+    matchIds.push(match.id);
+    totalUnreadCount += match._count.messages;
+  }
+
+  return {
+    matchIds,
+    totalUnreadCount,
+  };
+}

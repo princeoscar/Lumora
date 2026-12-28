@@ -2,7 +2,9 @@ import Link from "next/link";
 
 import { ActivityTracker } from "@/components/activity/activity-tracker";
 import { getPendingLikeCount } from "@/lib/db/discovery";
+import { getMessageInboxSummary } from "@/lib/db/messages";
 import { RealtimeLikesListener } from "@/components/likes/realtime-likes-listener";
+import { RealtimeMessageInboxListener } from "@/components/messages/realtime-message-inbox-listener";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { requireCurrentUserWithProfile } from "@/lib/auth/require-current-user-with-profile";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -54,11 +56,13 @@ export async function MainNav() {
   // Regular members must complete onboarding.
   const user = await requireCurrentUserWithProfile();
   const pendingLikeCount = await getPendingLikeCount(user.id);
+  const messageInbox = await getMessageInboxSummary(user.id);
 
   return (
     <>
       <ActivityTracker />
       <RealtimeLikesListener userId={user.id} />
+      <RealtimeMessageInboxListener matchIds={messageInbox.matchIds} />
 
       <nav className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-xl">
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 md:px-10">
@@ -125,9 +129,23 @@ export async function MainNav() {
 
               <Link
                 href="/messages"
-                className="rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                Messages
+                <span>Messages</span>
+
+                {messageInbox.totalUnreadCount > 0 && (
+                  <span
+                    aria-label={`${messageInbox.totalUnreadCount} unread message${
+                      messageInbox.totalUnreadCount === 1 ? "" : "s"
+                    }`}
+                    title={`${messageInbox.totalUnreadCount} unread messages`}
+                    className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground"
+                  >
+                    {messageInbox.totalUnreadCount > 99
+                      ? "99+"
+                      : messageInbox.totalUnreadCount}
+                  </span>
+                )}
               </Link>
 
               <Link
@@ -195,9 +213,23 @@ export async function MainNav() {
 
               <Link
                 href="/messages"
-                className="rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
               >
-                Messages
+                <span>Messages</span>
+
+                {messageInbox.totalUnreadCount > 0 && (
+                  <span
+                    aria-label={`${messageInbox.totalUnreadCount} unread message${
+                      messageInbox.totalUnreadCount === 1 ? "" : "s"
+                    }`}
+                    title={`${messageInbox.totalUnreadCount} unread messages`}
+                    className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold leading-none text-primary-foreground"
+                  >
+                    {messageInbox.totalUnreadCount > 99
+                      ? "99+"
+                      : messageInbox.totalUnreadCount}
+                  </span>
+                )}
               </Link>
 
               <Link
