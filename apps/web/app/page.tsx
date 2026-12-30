@@ -2,6 +2,8 @@ import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LumoraLogo } from "@/components/branding/lumora-logo";
+
 import { canAccessApp } from "@/lib/auth/user-access";
 import { getCurrentUserWithProfile } from "@/lib/auth/get-current-user-with-profile";
 
@@ -40,11 +42,8 @@ export default async function Home() {
       {/* Navigation */}
       <header className="relative z-50 border-b border-white/10">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-5 sm:h-20 sm:px-6 lg:px-8">
-          <Link
-            href="/"
-            className="text-xl font-semibold tracking-[-0.04em] sm:text-2xl"
-          >
-            Lumora
+          <Link href="/" aria-label="Lumora home" className="inline-flex">
+            <LumoraLogo size="md" className="text-white" />
           </Link>
 
           <nav className="hidden items-center gap-8 text-sm text-white/70 md:flex">
@@ -72,24 +71,38 @@ export default async function Home() {
 
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
-        <div className="pointer-events-none absolute left-1/2 top-[-120px] h-[360px] w-[360px] -translate-x-1/2 rounded-full bg-purple-600/20 blur-[100px] sm:top-[-180px] sm:h-[500px] sm:w-[500px] sm:blur-[120px]" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center"
+          style={{
+            backgroundImage: "url('/lumora-home-welcome.jpg')",
+          }}
+        />
 
-        <div className="pointer-events-none absolute bottom-[-180px] left-[-140px] h-[280px] w-[280px] rounded-full bg-fuchsia-500/10 blur-[100px] sm:hidden" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#0b0812]/95 via-[#0b0812]/75 to-[#0b0812]/25"
+        />
 
-        <div className="relative mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-7xl items-center px-5 py-14 sm:min-h-[calc(100vh-80px)] sm:px-6 sm:py-24 lg:px-8">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#0b0812] via-transparent to-[#0b0812]/20"
+        />
+
+        <div className="relative mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-7xl items-center px-5 py-20 sm:min-h-[calc(100vh-80px)] sm:px-6 sm:py-24 lg:px-8">
           <div className="w-full max-w-4xl">
-            <p className="mb-5 text-xs font-medium uppercase tracking-[0.28em] text-purple-300 sm:mb-6 sm:text-sm sm:tracking-[0.3em]">
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.3em] text-[#e7c47b] sm:mb-6 sm:text-sm">
               Dating, reimagined
             </p>
 
-            <h1 className="max-w-4xl text-[3.15rem] font-semibold leading-[0.98] tracking-[-0.055em] sm:text-6xl sm:leading-[1.05] lg:text-8xl">
+            <h1 className="max-w-4xl text-[3.15rem] font-semibold leading-[0.98] tracking-[-0.055em] text-white sm:text-6xl sm:leading-[1.05] lg:text-8xl">
               Find a connection
-              <span className="mt-2 block bg-gradient-to-r from-purple-300 via-fuchsia-300 to-white bg-clip-text text-transparent sm:mt-0">
+              <span className="mt-2 block font-serif italic text-[#e7c47b] sm:mt-0">
                 that feels different.
               </span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-7 text-white/60 sm:mt-8 sm:text-xl sm:leading-8">
+            <p className="mt-6 max-w-xl text-base leading-7 text-white/75 sm:mt-8 sm:text-xl sm:leading-8">
               Lumora is a premium dating experience built around genuine
               connections, thoughtful discovery, and conversations that actually
               matter.
@@ -98,20 +111,20 @@ export default async function Home() {
             <div className="mt-8 flex w-full flex-col gap-3 sm:mt-10 sm:flex-row sm:gap-4">
               <Link
                 href="/sign-up"
-                className="inline-flex h-14 w-full items-center justify-center rounded-full bg-white px-8 text-sm font-semibold text-black transition hover:bg-white/90 sm:w-auto"
+                className="inline-flex h-14 w-full items-center justify-center rounded-full bg-[#e7c47b] px-8 text-sm font-semibold text-[#21152b] transition hover:bg-[#f0d69b] sm:w-auto"
               >
                 Create your account
               </Link>
 
               <Link
                 href="#about"
-                className="inline-flex h-14 w-full items-center justify-center rounded-full border border-white/15 px-8 text-sm font-medium text-white transition hover:bg-white/10 sm:w-auto"
+                className="inline-flex h-14 w-full items-center justify-center rounded-full border border-white/30 bg-white/5 px-8 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/10 sm:w-auto"
               >
                 Discover Lumora
               </Link>
             </div>
 
-            <div className="mt-10 flex max-w-md flex-wrap items-center gap-x-4 gap-y-2 text-xs text-white/40 sm:mt-14 sm:max-w-none sm:gap-x-8 sm:text-sm">
+            <div className="mt-10 flex max-w-md flex-wrap items-center gap-x-4 gap-y-2 text-xs text-white/65 sm:mt-14 sm:max-w-none sm:gap-x-8 sm:text-sm">
               <span>Thoughtful matching</span>
               <span aria-hidden="true">•</span>
               <span>Premium experience</span>
@@ -121,7 +134,6 @@ export default async function Home() {
           </div>
         </div>
       </section>
-
       {/* About */}
       <section id="about" className="border-t border-white/10 bg-white/[0.02]">
         <div className="mx-auto grid w-full max-w-7xl gap-12 px-5 py-20 sm:px-6 sm:py-24 lg:grid-cols-2 lg:px-8 lg:py-32">
